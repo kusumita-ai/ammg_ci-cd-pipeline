@@ -1,0 +1,93 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy-backend:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r backend/requirements.txt
+    
+    - name: Run backend tests
+      run: |
+        pytest backend/tests -v
+      continue-on-error: true
+    
+    - name: Deploy backend
+      env:
+        DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      run: |
+        echo "Backend deployment placeholder"
+        echo "In production, this would:"
+        echo "- Push code to your server"
+        echo "- Install dependencies"
+        echo "- Restart Flask application"
+        echo "- Run database migrations"
+    
+    - name: Notify deployment
+      if: always()
+      run: |
+        echo "Backend deployment completed with status: ${{ job.status }}"
+
+  build-and-deploy-frontend:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Use Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18.x'
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
+    
+    - name: Install dependencies
+      run: |
+        cd frontend
+        npm ci
+    
+    - name: Run frontend tests
+      run: |
+        cd frontend
+        CI=true npm test -- --coverage --watchAll=false
+      continue-on-error: true
+    
+    - name: Build frontend
+      run: |
+        cd frontend
+        npm run build
+    
+    - name: Deploy frontend
+      env:
+        DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      run: |
+        echo "Frontend deployment placeholder"
+        echo "In production, this would:"
+        echo "- Upload build files to server"
+        echo "- Update web server configuration"
+        echo "- Clear cache"
+        echo "- Run post-deployment tests"
+    
+    - name: Notify deployment
+      if: always()
+      run: |
+        echo "Frontend deployment completed with status: ${{ job.status }}"

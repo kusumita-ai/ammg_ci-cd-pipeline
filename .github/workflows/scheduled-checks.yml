@@ -1,0 +1,91 @@
+name: Scheduled Security & Dependency Checks
+
+on:
+  schedule:
+    - cron: '0 2 * * 0'  # Weekly on Sunday at 2 AM UTC
+    - cron: '0 3 * * *'  # Daily at 3 AM UTC for dependency updates
+
+jobs:
+  weekly-security-audit:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Set up Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18.x'
+    
+    - name: Python Security Audit
+      run: |
+        python -m pip install --upgrade pip
+        pip install bandit safety
+        pip install -r backend/requirements.txt
+        
+        echo "=== Running Bandit Security Scan ==="
+        bandit -r backend/ -v
+        
+        echo "=== Checking for vulnerable dependencies ==="
+        safety check --json
+      continue-on-error: true
+    
+    - name: Node.js Security Audit
+      run: |
+        cd frontend
+        npm ci
+        npm audit --audit-level=moderate
+      continue-on-error: true
+    
+    - name: Create security issue if vulnerabilities found
+      if: failure()
+      uses: actions/github-script@v6
+      with:
+        script: |
+          github.rest.issues.create({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            title: '🔒 Security Vulnerabilities Detected',
+            body: 'Scheduled security scan found vulnerabilities. Review the workflow run for details.',
+            labels: ['security', 'high-priority']
+          })
+      continue-on-error: true
+
+  dependency-updates:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Check for Python updates
+      run: |
+        python -m pip install --upgrade pip
+        pip install pip-audit
+        pip install -r backend/requirements.txt
+        pip-audit
+      continue-on-error: true
+    
+    - name: Check for Node.js updates
+      run: |
+        cd frontend
+        npm outdated
+      continue-on-error: true
+    
+    - name: Create dependency update issue
+      if: always()
+      uses: actions/github-script@v6
+      with:
+        script: |
+          github.rest.issues.create({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            title: '📦 Dependency Update Report',
+            body: 'Scheduled dependency check completed. Review the workflow run for outdated packages.',
+            labels: ['dependencies', 'maintenance']
+          })
+      continue-on-error: true
